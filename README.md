@@ -2,6 +2,9 @@
 
 [![codecov](https://codecov.io/gh/storytellerF/common-ui-list/graph/badge.svg?token=5IK0PP6G9G)](https://codecov.io/gh/storytellerF/common-ui-list)
 
+common-ui-list 为 Android RecyclerView 提供列表 adapter、ViewHolder 和 KSP 事件绑定，支持 ViewBinding 和 Compose。可在 [示例应用](app) 查看用法。
+
+## 列表数据与事件
 
 ViewHolder 不再保存或提供 item holder。`bindData` 使用传入的数据；事件回调只按签名传参。
 数据从 adapter 查询：子 adapter 使用 `getItemHolder(bindingAdapterPosition)`；整个列表使用
