@@ -15,6 +15,7 @@ on:
       - 'gradlew.bat'
       - 'config/**'
       - '.github/workflows/test.yml'
+      - '.github/workflows/publish.yml'
   pull_request:
     branches: [ "main" ]
     paths:
@@ -29,6 +30,7 @@ on:
       - 'gradlew.bat'
       - 'config/**'
       - '.github/workflows/test.yml'
+      - '.github/workflows/publish.yml'
       - '.github/workflows/build-app.yml'
 
 jobs:
@@ -53,17 +55,17 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
       - name: AVD cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-34
+          key: avd-34-x86_64-v2
 
-      #11271302
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -74,6 +76,13 @@ jobs:
           disable-animations: false
           arch: x86_64
           script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the clean emulator snapshot
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/avd/*
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
 
       - name: run tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
