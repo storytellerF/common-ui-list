@@ -1,37 +1,9 @@
 name: Test
 
 on:
-  push:
-    branches: [ "main" ]
-    paths:
-      - '**/*.kt'
-      - '**/*.kts'
-      - '**/*.java'
-      - '**/*.xml'
-      - '**/*.gradle*'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'config/**'
-      - '.github/workflows/test.yml'
-      - '.github/workflows/publish.yml'
   pull_request:
-    branches: [ "main" ]
-    paths:
-      - '**/*.kt'
-      - '**/*.kts'
-      - '**/*.java'
-      - '**/*.xml'
-      - '**/*.gradle*'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'config/**'
-      - '.github/workflows/test.yml'
-      - '.github/workflows/publish.yml'
-      - '.github/workflows/build-app.yml'
+    branches: [main]
+  workflow_call:
 
 jobs:
   build:
@@ -98,13 +70,11 @@ jobs:
         if: github.event_name == 'push'
         run: bash gradlew koverXmlReport
 
-      - name: Upload coverage reports to Codecov
+      - name: Pass coverage to the main build
         if: github.event_name == 'push'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # Upload only the root Kover aggregate. The sample app is deliberately
-          # excluded from its dependency set and must not affect repository coverage.
-          files: build/reports/kover/report.xml
-          disable_search: true
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          name: kover-xml
+          path: build/reports/kover/report.xml
+          if-no-files-found: error
+          retention-days: 1
