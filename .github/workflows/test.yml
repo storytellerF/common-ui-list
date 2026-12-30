@@ -1,35 +1,9 @@
 name: Test
 
 on:
-  push:
-    branches: [ "main" ]
-    paths:
-      - '**/*.kt'
-      - '**/*.kts'
-      - '**/*.java'
-      - '**/*.xml'
-      - '**/*.gradle*'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'config/**'
-      - '.github/workflows/test.yml'
   pull_request:
-    branches: [ "main" ]
-    paths:
-      - '**/*.kt'
-      - '**/*.kts'
-      - '**/*.java'
-      - '**/*.xml'
-      - '**/*.gradle*'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'config/**'
-      - '.github/workflows/test.yml'
-      - '.github/workflows/build-app.yml'
+    branches: [main]
+  workflow_call:
 
 jobs:
   build:
@@ -53,17 +27,17 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
       - name: AVD cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-34
+          key: avd-34-x86_64-v2
 
-      #11271302
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -74,6 +48,13 @@ jobs:
           disable-animations: false
           arch: x86_64
           script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the clean emulator snapshot
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/avd/*
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
 
       - name: run tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -89,13 +70,11 @@ jobs:
         if: github.event_name == 'push'
         run: bash gradlew koverXmlReport
 
-      - name: Upload coverage reports to Codecov
+      - name: Pass coverage to the main build
         if: github.event_name == 'push'
-        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # Upload only the root Kover aggregate. The sample app is deliberately
-          # excluded from its dependency set and must not affect repository coverage.
-          files: build/reports/kover/report.xml
-          disable_search: true
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          name: kover-xml
+          path: build/reports/kover/report.xml
+          if-no-files-found: error
+          retention-days: 1
